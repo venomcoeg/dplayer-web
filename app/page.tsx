@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { signIn, signOut, useSession } from 'next-auth/react';
 import { getTrending, searchVideos, type Video } from '@/lib/youtube';
 
 function timeAgo(dateStr: string): string {
@@ -61,6 +62,60 @@ function VideoCard({ video }: { video: Video }) {
         </div>
       </div>
     </Link>
+  );
+}
+
+function UserButton() {
+  const { data: session, status } = useSession();
+  const [open, setOpen] = useState(false);
+
+  if (status === 'loading') {
+    return <div className="w-8 h-8 rounded-full bg-[#272727] animate-pulse" />;
+  }
+
+  if (!session) {
+    return (
+      <button
+        onClick={() => signIn('google')}
+        className="flex items-center gap-2 border border-[#3ea6ff] text-[#3ea6ff] px-3 py-1.5 rounded-full text-sm hover:bg-[#263850] transition-colors"
+      >
+        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+        </svg>
+        Masuk
+      </button>
+    );
+  }
+
+  return (
+    <div className="relative">
+      <button onClick={() => setOpen(o => !o)} className="focus:outline-none">
+        {session.user?.image ? (
+          <img src={session.user.image} alt="avatar" className="w-8 h-8 rounded-full object-cover" />
+        ) : (
+          <div className="w-8 h-8 rounded-full bg-red-600 flex items-center justify-center text-white text-sm font-bold">
+            {session.user?.name?.[0]?.toUpperCase() ?? 'U'}
+          </div>
+        )}
+      </button>
+      {open && (
+        <div className="absolute right-0 mt-2 w-56 bg-[#212121] rounded-xl shadow-xl border border-[#3f3f3f] overflow-hidden z-50">
+          <div className="px-4 py-3 border-b border-[#3f3f3f]">
+            <p className="text-white text-sm font-semibold truncate">{session.user?.name}</p>
+            <p className="text-[#AAAAAA] text-xs truncate">{session.user?.email}</p>
+          </div>
+          <button
+            onClick={() => { setOpen(false); signOut(); }}
+            className="w-full flex items-center gap-3 px-4 py-3 text-sm text-white hover:bg-[#272727] transition-colors"
+          >
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+            </svg>
+            Keluar
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -163,7 +218,7 @@ export default function Home() {
 
         {/* Right: profile */}
         <div className="w-56 flex justify-end flex-shrink-0">
-          <div className="w-8 h-8 rounded-full bg-red-600 flex items-center justify-center text-white text-sm font-bold">D</div>
+          <UserButton />
         </div>
       </header>
 
