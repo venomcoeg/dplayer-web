@@ -17,37 +17,46 @@ function timeAgo(dateStr: string): string {
 }
 
 function VideoCard({ video }: { video: Video }) {
+  const [hover, setHover] = useState(false);
   return (
     <Link href={`/watch?v=${video.id}`} className="block group">
-      <div className="bg-[#1A1A1A] rounded-2xl overflow-hidden hover:bg-[#222] transition-colors">
-        <div className="relative">
+      <div
+        className="rounded-xl overflow-hidden"
+        onMouseEnter={() => setHover(true)}
+        onMouseLeave={() => setHover(false)}
+      >
+        {/* Thumbnail */}
+        <div className="relative w-full" style={{ aspectRatio: '16/9' }}>
           <img
             src={video.thumbnail}
             alt={video.title}
-            className="w-full h-48 object-cover"
+            className="w-full h-full object-cover rounded-xl"
           />
-          <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-            <div className="bg-black/60 rounded-full p-3">
-              <svg className="w-8 h-8 text-white fill-current" viewBox="0 0 24 24">
-                <path d="M8 5v14l11-7z"/>
-              </svg>
+          {hover && (
+            <div className="absolute inset-0 bg-black/30 rounded-xl flex items-center justify-center">
+              <div className="bg-black/70 rounded-full p-3">
+                <svg className="w-7 h-7 text-white fill-current" viewBox="0 0 24 24">
+                  <path d="M8 5v14l11-7z" />
+                </svg>
+              </div>
             </div>
-          </div>
+          )}
           {video.duration && (
-            <span className="absolute bottom-2 right-2 bg-black/80 text-white text-xs px-1.5 py-0.5 rounded font-semibold">
+            <span className="absolute bottom-2 right-2 bg-black/90 text-white text-xs px-1.5 py-0.5 rounded font-medium">
               {video.duration}
             </span>
           )}
         </div>
-        <div className="p-3 flex gap-3">
-          <div className="w-9 h-9 rounded-full bg-red-600 flex items-center justify-center text-white font-bold text-sm flex-shrink-0">
+
+        {/* Info */}
+        <div className="flex gap-3 mt-3">
+          <div className="w-9 h-9 rounded-full bg-red-600 flex items-center justify-center text-white font-bold text-sm flex-shrink-0 mt-0.5">
             {video.channelName?.[0]?.toUpperCase() ?? 'D'}
           </div>
-          <div className="min-w-0">
-            <p className="text-white text-sm font-semibold line-clamp-2 leading-snug">{video.title}</p>
-            <p className="text-[#AAAAAA] text-xs mt-1">
-              {video.channelName} • {video.viewCount} • {timeAgo(video.publishedAt)}
-            </p>
+          <div className="flex-1 min-w-0">
+            <p className="text-white text-sm font-semibold line-clamp-2 leading-5">{video.title}</p>
+            <p className="text-[#AAAAAA] text-xs mt-1">{video.channelName}</p>
+            <p className="text-[#AAAAAA] text-xs">{video.viewCount} · {timeAgo(video.publishedAt)}</p>
           </div>
         </div>
       </div>
@@ -55,11 +64,31 @@ function VideoCard({ video }: { video: Video }) {
   );
 }
 
+function SkeletonCard() {
+  return (
+    <div className="animate-pulse">
+      <div className="w-full bg-[#272727] rounded-xl" style={{ aspectRatio: '16/9' }} />
+      <div className="flex gap-3 mt-3">
+        <div className="w-9 h-9 rounded-full bg-[#272727] flex-shrink-0" />
+        <div className="flex-1 space-y-2">
+          <div className="h-4 bg-[#272727] rounded w-full" />
+          <div className="h-3 bg-[#272727] rounded w-2/3" />
+          <div className="h-3 bg-[#272727] rounded w-1/2" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const CATEGORIES = ['Semua', 'Trending', 'Musik', 'Gaming', 'Berita', 'Olahraga', 'Film', 'Teknologi'];
+
 export default function Home() {
   const [videos, setVideos] = useState<Video[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
-  const [tab, setTab] = useState<'trending' | 'search'>('trending');
+  const [inputVal, setInputVal] = useState('');
+  const [category, setCategory] = useState('Semua');
+  const [sidebarOpen, setSidebarOpen] = useState(true);
 
   useEffect(() => {
     getTrending().then(v => { setVideos(v); setLoading(false); });
@@ -67,78 +96,134 @@ export default function Home() {
 
   async function handleSearch(e: React.FormEvent) {
     e.preventDefault();
-    if (!query.trim()) return;
+    if (!inputVal.trim()) return;
     setLoading(true);
-    const results = await searchVideos(query);
+    setQuery(inputVal);
+    const results = await searchVideos(inputVal);
     setVideos(results);
-    setTab('search');
     setLoading(false);
   }
 
   async function loadTrending() {
     setLoading(true);
+    setInputVal('');
     setQuery('');
-    setTab('trending');
+    setCategory('Semua');
     const v = await getTrending();
     setVideos(v);
     setLoading(false);
   }
 
+  async function handleCategory(cat: string) {
+    setCategory(cat);
+    setLoading(true);
+    if (cat === 'Semua' || cat === 'Trending') {
+      const v = await getTrending();
+      setVideos(v);
+    } else {
+      const v = await searchVideos(cat);
+      setVideos(v);
+    }
+    setLoading(false);
+  }
+
   return (
-    <div className="max-w-5xl mx-auto px-4">
-      {/* Header */}
-      <header className="sticky top-0 bg-[#0F0F0F]/95 backdrop-blur z-10 py-3 flex items-center gap-3 border-b border-[#1A1A1A]">
-        <Image src="/logo.png" alt="dPlayer" width={36} height={36} className="rounded-lg" />
-        <div>
-          <h1 className="text-white font-bold text-xl leading-none">dPlayer</h1>
-          <p className="text-[#888] text-xs">By Dadung Kawuk</p>
+    <div className="min-h-screen bg-[#0F0F0F] flex flex-col">
+      {/* TOP NAV */}
+      <header className="fixed top-0 left-0 right-0 z-50 bg-[#0F0F0F] h-14 flex items-center px-4 gap-4 border-b border-[#272727]">
+        {/* Left: menu + logo */}
+        <div className="flex items-center gap-4 w-56 flex-shrink-0">
+          <button onClick={() => setSidebarOpen(o => !o)} className="p-2 rounded-full hover:bg-[#272727] transition-colors">
+            <svg className="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </button>
+          <button onClick={loadTrending} className="flex items-center gap-1.5">
+            <Image src="/logo.png" alt="dPlayer" width={32} height={32} className="rounded-lg" />
+            <span className="text-white font-bold text-lg leading-none">dPlayer</span>
+          </button>
         </div>
-        <div className="flex-1" />
-        <button onClick={loadTrending} className="text-[#888] hover:text-white transition-colors">
-          <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-          </svg>
-        </button>
+
+        {/* Center: search */}
+        <div className="flex-1 flex justify-center">
+          <form onSubmit={handleSearch} className="flex w-full max-w-xl">
+            <input
+              value={inputVal}
+              onChange={e => setInputVal(e.target.value)}
+              placeholder="Cari"
+              className="flex-1 bg-[#121212] border border-[#303030] text-white rounded-l-full px-4 py-2 text-sm outline-none focus:border-blue-500 placeholder:text-[#717171]"
+            />
+            <button type="submit" className="bg-[#272727] border border-l-0 border-[#303030] px-5 rounded-r-full hover:bg-[#3f3f3f] transition-colors">
+              <svg className="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+            </button>
+          </form>
+        </div>
+
+        {/* Right: profile */}
+        <div className="w-56 flex justify-end flex-shrink-0">
+          <div className="w-8 h-8 rounded-full bg-red-600 flex items-center justify-center text-white text-sm font-bold">D</div>
+        </div>
       </header>
 
-      {/* Search */}
-      <form onSubmit={handleSearch} className="my-4 flex gap-2">
-        <input
-          value={query}
-          onChange={e => setQuery(e.target.value)}
-          placeholder="Cari video..."
-          className="flex-1 bg-[#1A1A1A] text-white rounded-full px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-red-600 placeholder:text-[#666]"
-        />
-        <button type="submit" className="bg-red-600 text-white rounded-full px-5 py-2.5 text-sm font-semibold hover:bg-red-700 transition-colors">
-          Cari
-        </button>
-      </form>
-
-      {/* Tabs */}
-      <div className="flex gap-2 mb-5">
-        <button
-          onClick={loadTrending}
-          className={`flex items-center gap-1.5 px-4 py-1.5 rounded-full text-sm font-semibold transition-colors ${tab === 'trending' ? 'bg-red-600 text-white' : 'bg-[#1A1A1A] text-[#888]'}`}
-        >
-          🔥 Trending
-        </button>
-        {tab === 'search' && (
-          <button className="flex items-center gap-1.5 px-4 py-1.5 rounded-full text-sm font-semibold bg-red-600 text-white">
-            🔍 Hasil Cari
-          </button>
+      <div className="flex pt-14">
+        {/* SIDEBAR */}
+        {sidebarOpen && (
+          <aside className="fixed left-0 top-14 bottom-0 w-56 bg-[#0F0F0F] overflow-y-auto z-40 py-3">
+            {[
+              { icon: '🏠', label: 'Beranda' },
+              { icon: '🔥', label: 'Trending' },
+              { icon: '🎵', label: 'Musik' },
+              { icon: '🎮', label: 'Gaming' },
+              { icon: '📰', label: 'Berita' },
+              { icon: '⚽', label: 'Olahraga' },
+            ].map(item => (
+              <button
+                key={item.label}
+                onClick={() => item.label === 'Beranda' ? loadTrending() : handleCategory(item.label)}
+                className="w-full flex items-center gap-5 px-4 py-2.5 text-sm text-white hover:bg-[#272727] rounded-xl transition-colors"
+              >
+                <span className="text-xl">{item.icon}</span>
+                <span>{item.label}</span>
+              </button>
+            ))}
+          </aside>
         )}
-      </div>
 
-      {/* Grid */}
-      {loading ? (
-        <div className="flex justify-center py-20">
-          <div className="w-8 h-8 border-2 border-red-600 border-t-transparent rounded-full animate-spin" />
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pb-10">
-          {videos.map(v => <VideoCard key={v.id} video={v} />)}
-        </div>
-      )}
+        {/* MAIN */}
+        <main className={`flex-1 ${sidebarOpen ? 'ml-56' : 'ml-0'} px-6 py-4`}>
+          {/* Category chips */}
+          <div className="flex gap-2 overflow-x-auto pb-3 scrollbar-hide mb-6">
+            {CATEGORIES.map(cat => (
+              <button
+                key={cat}
+                onClick={() => handleCategory(cat)}
+                className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+                  category === cat
+                    ? 'bg-white text-black'
+                    : 'bg-[#272727] text-white hover:bg-[#3f3f3f]'
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+
+          {/* Title if searching */}
+          {query && (
+            <p className="text-[#AAAAAA] text-sm mb-4">Hasil untuk: <span className="text-white font-semibold">"{query}"</span></p>
+          )}
+
+          {/* Grid */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-4 gap-y-8">
+            {loading
+              ? Array.from({ length: 12 }).map((_, i) => <SkeletonCard key={i} />)
+              : videos.map(v => <VideoCard key={v.id} video={v} />)
+            }
+          </div>
+        </main>
+      </div>
     </div>
   );
 }
