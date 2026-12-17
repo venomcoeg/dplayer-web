@@ -1,0 +1,17 @@
+@import "tailwindcss";
+
+:root {
+  --red: #FF0000;
+  --bg: #0F0F0F;
+  --card: #1A1A1A;
+}
+
+body {
+  background: var(--bg);
+  color: white;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: #1a1a1a; }
+::-webkit-scrollbar-thumb { background: #333; border-radius: 3px; }
